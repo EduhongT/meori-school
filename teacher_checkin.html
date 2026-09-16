@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>교사 체크인 · 머리에 그리는 AI 스쿨</title>
+<style>
+  body { font-family: -apple-system, sans-serif; background:#faf8f5; margin:0; padding:20px; }
+  h2 { color:#333; }
+  input { width:100%; padding:14px; font-size:18px; border:1px solid #ccc; border-radius:8px; box-sizing:border-box; margin-bottom:10px; }
+  button { width:100%; padding:14px; font-size:18px; background:#5b8c5a; color:white; border:none; border-radius:8px; }
+  .member { display:flex; justify-content:space-between; align-items:center; background:white; padding:16px; margin-bottom:8px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.1); }
+  .member.overdue { border-left:4px solid #d9534f; }
+  .member .info { font-size:16px; }
+  .member .last { font-size:13px; color:#888; }
+  .checkin-btn { background:#4a90d9; color:white; border:none; padding:10px 16px; border-radius:6px; font-size:15px; width:auto; }
+  .checkin-btn:disabled { background:#ccc; }
+</style>
+</head>
+<body>
+
+<div id="loginBox">
+  <h2>교사 체크인</h2>
+  <input id="codeInput" placeholder="교사코드 입력 (예: T045)" inputmode="text">
+  <button onclick="login()">확인</button>
+</div>
+
+<div id="listBox" style="display:none">
+  <h2 id="greeting"></h2>
+  <div id="memberList"></div>
+</div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbwNV7vuUjOiSzN4i8TKet4oglVY7GgOOUUw07ohg2qatyJLAVUlXwT8wMcUC1MBibam/exec";
+let teacherCode = "";
+
+function login() {
+  teacherCode = document.getElementById('codeInput').value.trim();
+  if (!teacherCode) return;
+  fetch(`${API_URL}?teacherCode=${encodeURIComponent(teacherCode)}&action=list`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.ok) { alert(data.error || "코드를 확인해주세요"); return; }
+      renderList(data);
+    })
+    .catch(() => alert("연결에 실패했습니다. 잠시 후 다시 시도해주세요."));
+}
+
+function renderList(data) {
+  document.getElementById('loginBox').style.display = 'none';
+  document.getElementById('listBox').style.display = 'block';
+  document.getElementById('greeting').textContent = `${data.teacherName} 선생님`;
+
+  const listDiv = document.getElementById('memberList');
+  listDiv.innerHTML = data.members.map(m => `
+    <div class="member ${m.overdue ? 'overdue' : ''}" id="row-${m.code}">
+      <div class="info">
+        <div>${m.name}</div>
+        <div class="last">마지막 방문 : ${m.lastVisit}</div>
+      </div>
+      <button class="checkin-btn" onclick="checkin('${m.code}', this)">체크인 ✈</button>
+    </div>
+  `).join('');
+}
+
+function checkin(code, btn) {
+  btn.disabled = true;
+  btn.textContent = "처리중...";
+  fetch(`${API_URL}?teacherCode=${encodeURIComponent(teacherCode)}&action=checkin&memberCode=${encodeURIComponent(code)}`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        btn.textContent = "완료 ✓";
+      } else {
+        btn.disabled = false;
+        btn.textContent = "체크인 ✈";
+        alert(data.error || "체크인 실패, 다시 시도해주세요");
+      }
+    })
+    .catch(() => {
+      btn.disabled = false;
+      btn.textContent = "체크인 ✈";
+      alert("연결에 실패했습니다. 잠시 후 다시 시도해주세요.");
+    });
+}
+</script>
+</body>
+</html>
